@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SportsDayLive — Parents & Spectators Scoreboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Header (Read-Only Spectator View) -->
+    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row items-center justify-between py-3.5 gap-3">
+                <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
+                    <div class="flex items-center gap-2.5">
+                        <div class="bg-amber-500 text-slate-950 p-2 rounded-xl font-black shadow-inner">
+                            <i data-lucide="trophy" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">
+                                SportsDay<span class="text-amber-400">Live</span>
+                                <span class="ml-1.5 text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 border border-slate-700">Parents & Guests</span>
+                            </h1>
+                            <div class="flex items-center gap-1.5 mt-1">
+                                <span id="spectator-conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                                <span id="spectator-conn-text" class="text-xs text-slate-300 font-medium">Connecting...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Room Indicator & Optional DB Config for Standalone Hosting -->
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+                    <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 gap-1.5">
+                        <i data-lucide="key-round" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+                        <span class="text-[11px] font-bold text-slate-400 uppercase">Room:</span>
+                        <span id="spectator-room-label" class="text-white text-xs font-extrabold uppercase tracking-wider">SPORTS2026</span>
+                    </div>
+                    <button type="button" onclick="openSpectatorConfigModal()" class="text-[11px] font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-2.5 py-1.5 rounded-xl transition" title="Configure Firebase if needed">
+                        DB Config
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Main Spectator Scoreboard -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Filter & Search Bar -->
+        <div class="bg-slate-900 text-white p-5 rounded-2xl shadow-md border border-slate-800 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <h2 class="text-xl font-black tracking-tight">Live Sports Day Scoreboard</h2>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">Live race results, runner timings, and standings</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="relative flex-1 sm:flex-none min-w-[160px]">
+                    <select id="spectator-filter-event" onchange="renderSpectatorBoard()" class="w-full appearance-none bg-slate-800 border border-slate-700 text-white text-xs sm:text-sm font-bold rounded-xl px-3.5 py-2.5 pr-8 focus:ring-2 focus:ring-amber-500 outline-none">
+                        <option value="ALL">All Events</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-3 pointer-events-none"></i>
+                </div>
+
+                <div class="relative flex-1 sm:flex-none min-w-[150px]">
+                    <select id="spectator-filter-category" onchange="renderSpectatorBoard()" class="w-full appearance-none bg-slate-800 border border-slate-700 text-white text-xs sm:text-sm font-bold rounded-xl px-3.5 py-2.5 pr-8 focus:ring-2 focus:ring-amber-500 outline-none">
+                        <option value="ALL">All Categories</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-3 pointer-events-none"></i>
+                </div>
+
+                <div class="relative flex-1 sm:flex-none min-w-[180px]">
+                    <input type="text" id="spectator-search" oninput="renderSpectatorBoard()" placeholder="Search runner or class..."
+                        class="w-full bg-slate-800 border border-slate-700 text-white text-xs sm:text-sm font-bold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+                </div>
+            </div>
+        </div>
+
+        <!-- Class / Division Standings Strip -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-black uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                    <i data-lucide="award" class="w-4 h-4 text-amber-500"></i>
+                    <span>Class / Division Medal & Points Standings</span>
+                </h3>
+                <span class="text-xs font-semibold text-slate-400">1st: 5 pts • 2nd: 3 pts • 3rd: 2 pts • 4th: 1 pt</span>
+            </div>
+            <div id="spectator-standings-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="col-span-full text-xs text-slate-400 py-2">Standings will appear as results are posted.</div>
+            </div>
+        </div>
+
+        <!-- Live Results Cards -->
+        <div class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+                <h3 class="text-sm font-black uppercase tracking-wider text-slate-700">Latest Race Results</h3>
+                <span id="spectator-results-count" class="text-xs font-bold text-slate-500">0 Results</span>
+            </div>
+            <div id="spectator-results-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-400">
+                    No race results posted yet. Check back shortly!
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Firebase Configuration Modal -->
+    <div id="spectator-config-modal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <h4 class="text-base font-black text-slate-900">Firebase Scoreboard Config</h4>
+                <button type="button" onclick="closeSpectatorConfigModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600">
+                Paste your Firebase config JSON or snippet if opening this file directly without a shared link.
+            </p>
+            <textarea id="spectator-config-input" rows="6" class="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" onclick="closeSpectatorConfigModal()" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                <button type="button" onclick="saveSpectatorConfig()" class="px-4 py-2 text-xs font-extrabold bg-slate-900 hover:bg-slate-800 text-white rounded-xl">Save & Connect</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const FIREBASE_CONFIG_STORAGE_KEY = 'sportsday_firebase_config';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'sports-day-live';
+
+        let db = null;
+        let auth = null;
+        let roomCode = 'SPORTS2026';
+        let resultsData = [];
+        let unsubscribeResults = null;
+
+        function escapeHTML(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-900 text-white'
+            };
+            const toast = document.createElement('div');
+            toast.className = `px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-bold ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function updateStatus(connected, text) {
+            const dot = document.getElementById('spectator-conn-dot');
+            const label = document.getElementById('spectator-conn-text');
+            if (dot) {
+                dot.className = connected
+                    ? "w-2.5 h-2.5 rounded-full bg-emerald-400"
+                    : "w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse";
+            }
+            if (label) label.textContent = text;
+        }
+
+        function decodeConfigFromHash(encodedStr) {
+            if (!encodedStr) return null;
+            const binStr = atob(decodeURIComponent(encodedStr));
+            const bytes = new Uint8Array(binStr.length);
+            for (let i = 0; i < binStr.length; i++) {
+                bytes[i] = binStr.charCodeAt(i);
+            }
+            return JSON.parse(new TextDecoder().decode(bytes));
+        }
+
+        function parseConfigRaw(raw) {
+            if (!raw) return null;
+            if (typeof raw === 'object') return raw;
+            const trimmed = String(raw).trim();
+            if (!trimmed) return null;
+            try {
+                return JSON.parse(trimmed);
+            } catch (_) {
+                const start = trimmed.indexOf('{');
+                const end = trimmed.lastIndexOf('}');
+                if (start === -1 || end === -1 || end <= start) throw new Error("Invalid config");
+                // eslint-disable-next-line no-new-func
+                return Function(`"use strict"; return (${trimmed.slice(start, end + 1)});`)();
+            }
+        }
+
+        function resolveConfig() {
+            const rawHash = window.location.hash.replace(/^#/, '');
+            const params = new URLSearchParams(rawHash.replace(/^\//, ''));
+            const roomParam = params.get('room');
+            if (roomParam) {
+                const cleaned = roomParam.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+                if (cleaned) roomCode = cleaned;
+            } else {
+                const savedRoom = localStorage.getItem('sportsday_room_code');
+                if (savedRoom) roomCode = savedRoom;
+            }
+
+            const roomEl = document.getElementById('spectator-room-label');
+            if (roomEl) roomEl.textContent = roomCode;
+
+            const fbParam = params.get('fb');
+            if (fbParam) {
+                try {
+                    const decoded = decodeConfigFromHash(fbParam);
+                    if (decoded && decoded.apiKey && decoded.projectId) {
+                        localStorage.setItem(FIREBASE_CONFIG_STORAGE_KEY, JSON.stringify(decoded, null, 2));
+                        return decoded;
+                    }
+                } catch (e) {
+                    console.warn("Failed to parse config from URL:", e);
+                }
+            }
+
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                return parseConfigRaw(__firebase_config);
+            }
+            const saved = localStorage.getItem(FIREBASE_CONFIG_STORAGE_KEY);
+            if (saved) {
+                return parseConfigRaw(saved);
+            }
+            return null;
+        }
+
+        window.openSpectatorConfigModal = function() {
+            const modal = document.getElementById('spectator-config-modal');
+            const input = document.getElementById('spectator-config-input');
+            if (input) input.value = localStorage.getItem(FIREBASE_CONFIG_STORAGE_KEY) || '';
+            if (modal) modal.classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeSpectatorConfigModal = function() {
+            const modal = document.getElementById('spectator-config-modal');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        window.saveSpectatorConfig = function() {
+            const input = document.getElementById('spectator-config-input');
+            try {
+                const parsed = parseConfigRaw(input ? input.value : '');
+                if (!parsed || !parsed.apiKey || !parsed.projectId) {
+                    showToast("Config must include apiKey and projectId.", "error");
+                    return;
+                }
+                localStorage.setItem(FIREBASE_CONFIG_STORAGE_KEY, JSON.stringify(parsed, null, 2));
+                closeSpectatorConfigModal();
+                showToast("Config saved! Connecting...", "success");
+                startSpectatorSync();
+            } catch (e) {
+                showToast("Invalid Firebase config format.", "error");
+            }
+        };
+
+        function getPositionBadgeHTML(position) {
+            if (position === '1st Place') {
+                return `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-100 text-amber-950 border border-amber-400 font-black text-sm">🥇 1st PLACE</span>`;
+            }
+            if (position === '2nd Place') {
+                return `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-200 text-slate-900 border border-slate-400 font-black text-sm">🥈 2nd PLACE</span>`;
+            }
+            if (position === '3rd Place') {
+                return `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-orange-100 text-orange-950 border border-orange-400 font-black text-sm">🥉 3rd PLACE</span>`;
+            }
+            if (position === '4th Place') {
+                return `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-indigo-100 text-indigo-950 border border-indigo-400 font-black text-sm">🏅 4th PLACE</span>`;
+            }
+            return `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-100 text-blue-950 border border-blue-300 font-extrabold text-xs">🏃 PARTICIPANT</span>`;
+        }
+
+        function formatTimeAgo(ms) {
+            if (!ms) return 'Just now';
+            const diffSec = Math.floor((Date.now() - ms) / 1000);
+            if (diffSec < 60) return 'Just now';
+            const diffMin = Math.floor(diffSec / 60);
+            if (diffMin < 60) return `${diffMin}m ago`;
+            const diffHr = Math.floor(diffMin / 60);
+            return `${diffHr}h ago`;
+        }
+
+        function updateSpectatorFilters() {
+            const evSelect = document.getElementById('spectator-filter-event');
+            const catSelect = document.getElementById('spectator-filter-category');
+            if (!evSelect || !catSelect) return;
+
+            const currEv = evSelect.value;
+            const currCat = catSelect.value;
+
+            const uniqueEvents = [...new Set(resultsData.map(item => item.eventName))].sort();
+            const uniqueCats = [...new Set(resultsData.map(item => item.category))].sort();
+
+            evSelect.innerHTML = `<option value="ALL">All Events (${resultsData.length})</option>`;
+            uniqueEvents.forEach(ev => {
+                const opt = document.createElement('option');
+                opt.value = ev;
+                opt.textContent = ev;
+                evSelect.appendChild(opt);
+            });
+            if (uniqueEvents.includes(currEv)) evSelect.value = currEv;
+
+            catSelect.innerHTML = `<option value="ALL">All Categories</option>`;
+            uniqueCats.forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat;
+                opt.textContent = cat;
+                catSelect.appendChild(opt);
+            });
+            if (uniqueCats.includes(currCat)) catSelect.value = currCat;
+        }
+
+        window.renderSpectatorBoard = function() {
+            const grid = document.getElementById('spectator-results-grid');
+            const countEl = document.getElementById('spectator-results-count');
+            const standingsGrid = document.getElementById('spectator-standings-grid');
+            if (!grid || !countEl || !standingsGrid) return;
+
+            const pointsByPos = {
+                '1st Place': 5,
+                '2nd Place': 3,
+                '3rd Place': 2,
+                '4th Place': 1,
+                'Participant': 0
+            };
+            const classScores = {};
+            resultsData.forEach(item => {
+                const cls = (item.studentClass || 'N/A').trim().toUpperCase();
+                if (!classScores[cls]) {
+                    classScores[cls] = { cls, points: 0, golds: 0, medals: 0 };
+                }
+                classScores[cls].points += (pointsByPos[item.position] ?? 0);
+                if (item.position === '1st Place') classScores[cls].golds += 1;
+                if (['1st Place', '2nd Place', '3rd Place'].includes(item.position)) {
+                    classScores[cls].medals += 1;
+                }
+            });
+
+            const sortedStandings = Object.values(classScores)
+                .filter(s => s.points > 0 || s.medals > 0)
+                .sort((a, b) => b.points - a.points || b.golds - a.golds || a.cls.localeCompare(b.cls))
+                .slice(0, 8);
+
+            if (sortedStandings.length === 0) {
+                standingsGrid.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-2">Standings will appear as race results are posted.</div>`;
+            } else {
+                standingsGrid.innerHTML = sortedStandings.map((st, idx) => `
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-7 h-7 rounded-lg ${idx === 0 ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-white'} font-black text-xs flex items-center justify-center shrink-0">
+                                #${idx + 1}
+                            </span>
+                            <div class="min-w-0">
+                                <div class="text-sm font-black text-slate-900 truncate">Class ${escapeHTML(st.cls)}</div>
+                                <div class="text-[11px] font-bold text-slate-500">${st.golds} 🥇 • ${st.medals} Medals</div>
+                            </div>
+                        </div>
+                        <div class="text-base font-black text-indigo-700 shrink-0">${st.points} pts</div>
+                    </div>
+                `).join('');
+            }
+
+            const evFilter = document.getElementById('spectator-filter-event')?.value || 'ALL';
+            const catFilter = document.getElementById('spectator-filter-category')?.value || 'ALL';
+            const searchQuery = (document.getElementById('spectator-search')?.value || '').trim().toLowerCase();
+
+            const filtered = resultsData.filter(item => {
+                if (evFilter !== 'ALL' && item.eventName !== evFilter) return false;
+                if (catFilter !== 'ALL' && item.category !== catFilter) return false;
+                if (searchQuery) {
+                    const hay = `${item.studentName} ${item.studentClass} ${item.eventName} ${item.category}`.toLowerCase();
+                    if (!hay.includes(searchQuery)) return false;
+                }
+                return true;
+            });
+
+            countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'Result' : 'Results'}`;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-400">
+                        No race results posted yet. Check back shortly!
+                    </div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(item => `
+                <article class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 flex flex-col justify-between gap-3">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-extrabold">
+                                ${escapeHTML(item.eventName)}
+                            </span>
+                            <span class="text-xs font-semibold text-slate-400">${formatTimeAgo(item.createdAtMs)}</span>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            ${getPositionBadgeHTML(item.position)}
+                            ${item.performanceTime ? `
+                                <span class="text-xs font-mono font-extrabold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-950 border border-amber-300">
+                                    ⏱️ ${escapeHTML(item.performanceTime)}
+                                </span>
+                            ` : ''}
+                        </div>
+
+                        <div class="pt-1">
+                            <div class="text-xl font-black text-slate-950 leading-snug">${escapeHTML(item.studentName)}</div>
+                            <div class="text-xs font-extrabold text-indigo-800 mt-1 flex flex-wrap items-center gap-1.5">
+                                <span class="bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">Class ${escapeHTML(item.studentClass)}</span>
+                                <span class="bg-slate-100 border border-slate-200 text-slate-700 px-2 py-0.5 rounded">${escapeHTML(item.category)}</span>
+                                ${item.lane ? `<span class="bg-slate-100 border border-slate-200 text-slate-700 px-2 py-0.5 rounded">${escapeHTML(item.lane)}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            `).join('');
+        }
+
+        async function startSpectatorSync() {
+            const config = resolveConfig();
+            if (!config || !config.apiKey || !config.projectId) {
+                updateStatus(false, "Config Needed — Tap DB Config");
+                return;
+            }
+
+            try {
+                const app = initializeApp(config, 'spectator-app');
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        updateStatus(true, `Live • Room ${roomCode}`);
+                        if (unsubscribeResults) unsubscribeResults();
+                        const resultsCol = collection(db, 'artifacts', appId, 'public', 'data', `results_${roomCode}`);
+                        unsubscribeResults = onSnapshot(resultsCol, (snapshot) => {
+                            const incoming = [];
+                            snapshot.forEach((docSnap) => {
+                                const data = docSnap.data() || {};
+                                incoming.push({
+                                    id: docSnap.id,
+                                    eventName: data.eventName || 'General Event',
+                                    category: data.category || 'Open',
+                                    position: data.position || 'Participant',
+                                    studentName: data.studentName || 'Unknown Runner',
+                                    studentClass: data.studentClass || 'N/A',
+                                    lane: data.lane || '',
+                                    performanceTime: data.performanceTime || '',
+                                    createdAtMs: data.createdAtMs || Date.now()
+                                });
+                            });
+                            incoming.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                            resultsData = incoming;
+                            updateSpectatorFilters();
+                            renderSpectatorBoard();
+                        }, (err) => {
+                            console.error("Spectator sync error:", err);
+                            updateStatus(false, "Sync Error");
+                        });
+                    }
+                });
+            } catch (err) {
+                console.error("Spectator init error:", err);
+                updateStatus(false, "Connection Error");
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderSpectatorBoard();
+            lucide.createIcons();
+            startSpectatorSync();
+        });
+    </script>
+</body>
+</html>
